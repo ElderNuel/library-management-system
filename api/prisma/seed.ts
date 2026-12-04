@@ -3,69 +3,80 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-  // 1. Create Genres
-  const sciFi = await prisma.genre.upsert({
-    where: { name: 'Science Fiction' },
-    update: {},
-    create: { name: 'Science Fiction', description: 'Speculative fiction with advanced technology or futuristic elements.' },
-  });
+  const genreNames = ['Fantasy', 'Science Fiction', 'Mystery', 'Biography'];
 
-  const fantasy = await prisma.genre.upsert({
-    where: { name: 'Fantasy' },
-    update: {},
-    create: { name: 'Fantasy', description: 'Books containing magical or supernatural elements.' },
-  });
+  const genres = await Promise.all(
+    genreNames.map((name) =>
+      prisma.genre.upsert({
+        where: { name },
+        update: {},
+        create: {
+          name,
+          slug: name.toLowerCase().replace(/\s+/g, '-'),
+        },
+      }),
+    ),
+  );
 
-  const mystery = await prisma.genre.upsert({
-    where: { name: 'Mystery' },
-    update: {},
-    create: { name: 'Mystery', description: 'Plot driven by a crime or puzzle that needs to be solved.' },
-  });
+  const sampleBooks = [
+    // Fantasy (4)
+    { title: 'The Hobbit', author: 'J.R.R. Tolkien', genre: 'Fantasy' },
+    { title: 'The Name of the Wind', author: 'Patrick Rothfuss', genre: 'Fantasy' },
+    { title: 'Mistborn: The Final Empire', author: 'Brandon Sanderson', genre: 'Fantasy' },
+    { title: 'A Wizard of Earthsea', author: 'Ursula K. Le Guin', genre: 'Fantasy' },
 
-  const history = await prisma.genre.upsert({
-    where: { name: 'Historical Fiction' },
-    update: {},
-    create: { name: 'Historical Fiction', description: 'Fictional stories set against the backdrop of historical events.' },
-  });
+    // Science Fiction (4)
+    { title: 'Dune', author: 'Frank Herbert', genre: 'Science Fiction' },
+    { title: 'Neuromancer', author: 'William Gibson', genre: 'Science Fiction' },
+    { title: 'Foundation', author: 'Isaac Asimov', genre: 'Science Fiction' },
+    { title: 'Snow Crash', author: 'Neal Stephenson', genre: 'Science Fiction' },
 
-  // 2. Create Books
-  const booksData = [
-    // Science Fiction
-    { title: 'Dune', author: 'Frank Herbert', isbn: '9780441172719', publicationYear: 1965, genreId: sciFi.id },
-    { title: 'Neuromancer', author: 'William Gibson', isbn: '9780441569595', publicationYear: 1984, genreId: sciFi.id },
-    { title: 'Snow Crash', author: 'Neal Stephenson', isbn: '9780553380958', publicationYear: 1992, genreId: sciFi.id },
-    { title: 'The Left Hand of Darkness', author: 'Ursula K. Le Guin', isbn: '9780441478125', publicationYear: 1969, genreId: sciFi.id },
-    // Fantasy
-    { title: 'The Name of the Wind', author: 'Patrick Rothfuss', isbn: '9780756404741', publicationYear: 2007, genreId: fantasy.id },
-    { title: 'Mistborn: The Final Empire', author: 'Brandon Sanderson', isbn: '9780765311788', publicationYear: 2006, genreId: fantasy.id },
-    { title: 'The Lies of Locke Lamora', author: 'Scott Lynch', isbn: '9780553588941', publicationYear: 2006, genreId: fantasy.id },
-    { title: 'The Color of Magic', author: 'Terry Pratchett', isbn: '9780062225672', publicationYear: 1983, genreId: fantasy.id },
-    // Mystery
-    { title: 'And Then There Were None', author: 'Agatha Christie', isbn: '9780062073488', publicationYear: 1939, genreId: mystery.id },
-    { title: 'The Maltese Falcon', author: 'Dashiell Hammett', isbn: '9780679722649', publicationYear: 1930, genreId: mystery.id },
-    { title: 'The Big Sleep', author: 'Raymond Chandler', isbn: '9780394758282', publicationYear: 1939, genreId: mystery.id },
-    { title: 'Gone Girl', author: 'Gillian Flynn', isbn: '9780307588371', publicationYear: 2012, genreId: mystery.id },
-    // Historical Fiction
-    { title: 'The Book Thief', author: 'Markus Zusak', isbn: '9780375842207', publicationYear: 2005, genreId: history.id },
-    { title: 'All the Light We Cannot See', author: 'Anthony Doerr', isbn: '9781476746586', publicationYear: 2014, genreId: history.id },
-    { title: 'Wolf Hall', author: 'Hilary Mantel', isbn: '9780312429980', publicationYear: 2009, genreId: history.id },
+    // Mystery (4)
+    { title: 'The Big Sleep', author: 'Raymond Chandler', genre: 'Mystery' },
+    { title: 'And Then There Were None', author: 'Agatha Christie', genre: 'Mystery' },
+    { title: 'The Maltese Falcon', author: 'Dashiell Hammett', genre: 'Mystery' },
+    { title: 'Gone Girl', author: 'Gillian Flynn', genre: 'Mystery' },
+
+    // Biography (4)
+    { title: 'Educated', author: 'Tara Westover', genre: 'Biography' },
+    { title: 'Steve Jobs', author: 'Walter Isaacson', genre: 'Biography' },
+    { title: 'Long Walk to Freedom', author: 'Nelson Mandela', genre: 'Biography' },
+    { title: 'Becoming', author: 'Michelle Obama', genre: 'Biography' },
   ];
 
-  console.log('Seeding database with books...');
-  for (const book of booksData) {
-    await prisma.book.upsert({
-      where: { isbn: book.isbn },
-      update: {},
-      create: book,
+  const usedIsbns = new Set<string>();
+  const generateUniqueIsbn = (): string => {
+    let isbn: string;
+    do {
+      isbn = `978${Math.floor(1000000000 + Math.random() * 9000000000)}`;
+    } while (usedIsbns.has(isbn));
+    usedIsbns.add(isbn);
+    return isbn;
+  };
+
+  for (const book of sampleBooks) {
+    const genre = genres.find((g) => g.name === book.genre);
+    if (!genre) continue;
+
+    await prisma.book.create({
+      data: {
+        title: book.title,
+        author: book.author,
+        isbn: generateUniqueIsbn(),
+        description: `${book.title} by ${book.author}.`,
+        totalCopies: 3,
+        availableCopies: 3,
+        genreId: genre.id,
+      },
     });
   }
 
-  console.log('Seeding completed.');
+  console.log('Seed completed: 4 genres and 16 books inserted.');
 }
 
 main()
-  .catch((e) => {
-    console.error(e);
+  .catch((error) => {
+    console.error(error);
     process.exit(1);
   })
   .finally(async () => {
