@@ -1,12 +1,15 @@
 import { createContext, useContext, useEffect, useReducer } from 'react';
 
-const STORAGE_KEY = 'library_reading_list_v1';
+const STORAGE_KEY = 'readingList';
+const LEGACY_STORAGE_KEY = 'library_reading_list_v1';
 
 const ReadingListContext = createContext(null);
 
 function readInitialList() {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ||
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -62,6 +65,10 @@ export function ReadingListProvider({ children }) {
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(readingList));
+      window.localStorage.setItem(
+        LEGACY_STORAGE_KEY,
+        JSON.stringify(readingList)
+      );
     } catch {
       // Ignore storage quota or private mode errors
     }

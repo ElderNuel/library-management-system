@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import axios from 'axios';
 
-const TOKEN_KEY = 'library_jwt_token';
+const TOKEN_KEY = 'token';
+const LEGACY_TOKEN_KEY = 'library_jwt_token';
 const USER_KEY = 'library_auth_user';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -41,14 +42,20 @@ function readInitialUser() {
   }
 }
 
+function readInitialToken() {
+  try {
+    return (
+      window.localStorage.getItem(TOKEN_KEY) ||
+      window.localStorage.getItem(LEGACY_TOKEN_KEY) ||
+      ''
+    );
+  } catch {
+    return '';
+  }
+}
+
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => {
-    try {
-      return window.localStorage.getItem(TOKEN_KEY) || '';
-    } catch {
-      return '';
-    }
-  });
+  const [token, setToken] = useState(readInitialToken);
   const [user, setUser] = useState(readInitialUser);
 
   const persistSession = useCallback((nextToken, nextUser) => {
@@ -57,8 +64,10 @@ export function AuthProvider({ children }) {
     try {
       if (nextToken) {
         window.localStorage.setItem(TOKEN_KEY, nextToken);
+        window.localStorage.setItem(LEGACY_TOKEN_KEY, nextToken);
       } else {
         window.localStorage.removeItem(TOKEN_KEY);
+        window.localStorage.removeItem(LEGACY_TOKEN_KEY);
       }
       if (nextUser) {
         window.localStorage.setItem(USER_KEY, JSON.stringify(nextUser));

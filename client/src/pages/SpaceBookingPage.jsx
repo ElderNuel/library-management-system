@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useReadingList } from '../context/ReadingListContext';
 
 const STUDY_SPACES = [
@@ -6,6 +6,26 @@ const STUDY_SPACES = [
   { id: '2', name: 'Room B (8 seats - Group Collaboration)' },
   { id: '3', name: 'Reading Alcove C (2 seats - Research)' },
 ];
+const BOOKINGS_STORAGE_KEY = 'library_space_bookings';
+
+function readInitialBookings() {
+  try {
+    const parsed = JSON.parse(
+      window.localStorage.getItem(BOOKINGS_STORAGE_KEY) || '[]'
+    );
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function getToday() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 export default function SpaceBookingPage() {
   const [formData, setFormData] = useState({
@@ -16,9 +36,20 @@ export default function SpaceBookingPage() {
   });
   const [statusMessage, setStatusMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
-  const [bookings, setBookings] = useState([]);
+  const [bookings, setBookings] = useState(readInitialBookings);
 
   const { readingList } = useReadingList();
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        BOOKINGS_STORAGE_KEY,
+        JSON.stringify(bookings)
+      );
+    } catch {
+      // Ignore storage quota or private mode errors
+    }
+  }, [bookings]);
 
   const handleChange = (e) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
@@ -31,6 +62,11 @@ export default function SpaceBookingPage() {
 
     if (!formData.spaceId || !formData.date || !formData.startTime || !formData.endTime) {
       setErrorMessage('Please select a space, date, start time, and end time.');
+      return;
+    }
+
+    if (formData.date < getToday()) {
+      setErrorMessage('Booking date cannot be in the past.');
       return;
     }
 
@@ -101,6 +137,7 @@ export default function SpaceBookingPage() {
               name="spaceId"
               value={formData.spaceId}
               onChange={handleChange}
+              required
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
             >
               <option value="">Select a study space</option>
@@ -123,8 +160,10 @@ export default function SpaceBookingPage() {
               id="date"
               name="date"
               type="date"
+              min={getToday()}
               value={formData.date}
               onChange={handleChange}
+              required
               className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
             />
           </div>
@@ -143,6 +182,7 @@ export default function SpaceBookingPage() {
                 type="time"
                 value={formData.startTime}
                 onChange={handleChange}
+                required
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
               />
             </div>
@@ -160,6 +200,7 @@ export default function SpaceBookingPage() {
                 type="time"
                 value={formData.endTime}
                 onChange={handleChange}
+                required
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
               />
             </div>
