@@ -14,6 +14,8 @@ const prisma_module_1 = require("./prisma/prisma.module");
 const auth_module_1 = require("./auth/auth.module");
 const genres_module_1 = require("./genres/genres.module");
 const books_module_1 = require("./books/books.module");
+const borrow_requests_module_1 = require("./borrow-requests/borrow-requests.module");
+const bookings_module_1 = require("./bookings/bookings.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -30,6 +32,8 @@ exports.AppModule = AppModule = __decorate([
             auth_module_1.AuthModule,
             genres_module_1.GenresModule,
             books_module_1.BooksModule,
+            borrow_requests_module_1.BorrowRequestsModule,
+            bookings_module_1.BookingsModule,
         ],
         providers: [
             {
